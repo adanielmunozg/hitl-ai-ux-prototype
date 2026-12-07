@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Assisted Structured Capture — HITL UX Pattern Demo</title>
+  <meta name="description" content="Interactive Human-in-the-Loop (HITL) AI UX Pattern prototype demonstrating confidence thresholding, source traceability, and guardrail design." />
+
+  <!-- Typography: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- System-Driven Design Tokens & Custom Micro-Interactions -->
+  <style>
+    :root {
+      /* Surface & Neutral Tokens */
+      --color-bg-canvas: #f8fafc;
+      --color-bg-surface: #ffffff;
+      --color-bg-subtle: #f1f5f9;
+      --color-border-default: #e2e8f0;
+      --color-border-strong: #cbd5e1;
+      --color-text-primary: #0f172a;
+      --color-text-secondary: #475569;
+      --color-text-muted: #64748b;
+
+      /* Semantic AI & HITL State Tokens */
+      --color-ai-primary: #4f46e5;
+      --color-ai-surface: #eef2ff;
+      --color-ai-border: #c7d2fe;
+
+      --color-verified-primary: #059669;
+      --color-verified-surface: #ecfdf5;
+      --color-verified-border: #a7f3d0;
+
+      --color-warning-primary: #d97706;
+      --color-warning-surface: #fffbeb;
+      --color-warning-border: #fde68a;
+
+      --color-edited-primary: #7c3aed;
+      --color-edited-surface: #f5f3ff;
+      --color-edited-border: #ddd6fe;
+
+      /* Elevation & Radii */
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--color-bg-canvas);
+      color: var(--color-text-primary);
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Source-to-Field Traceability Highlights */
+    .source-segment {
+      transition: background-color 200ms ease, box-shadow 200ms ease, color 200ms ease;
+      border-radius: 4px;
+      padding: 1px 3px;
+      margin: 0 -3px;
+      position: relative;
+    }
+
+    .source-segment.highlight-ai {
+      background-color: #e0e7ff;
+      color: #1e1b4b;
+      box-shadow: 0 0 0 2px #c7d2fe;
+    }
+
+    .source-segment.highlight-warning {
+      background-color: #fef3c7;
+      color: #78350f;
+      box-shadow: 0 0 0 2px #fde68a;
+    }
+
+    .source-segment.highlight-verified {
+      background-color: #d1fae5;
+      color: #064e3b;
+      box-shadow: 0 0 0 2px #a7f3d0;
+    }
+
+    /* Scanning Shimmer Animation (600ms AI extraction state) */
+    @keyframes shimmerSweep {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    .ai-shimmer {
+      background: linear-gradient(90deg, #f1f5f9 25%, #e0e7ff 50%, #f1f5f9 75%);
+      background-size: 200% 100%;
+      animation: shimmerSweep 0.6s ease-in-out infinite;
+    }
+
+    /* UX Rationale Callout Badge */
+    .rationale-chip {
+      display: none;
+      animation: fadeInScale 180ms ease-out;
+    }
+
+    body.show-rationale .rationale-chip {
+      display: inline-flex;
+    }
+
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: translateY(-2px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Subtle custom scrollbars for split panes */
+    .pane-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .pane-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .pane-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .pane-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TOP HEADER BAR                                                        -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Brand & Pattern Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-semibold text-slate-900 tracking-tight">AI-Assisted Structured Capture</h1>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+              HITL AI Pattern
+            </span>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+              Interactive UX Prototype
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Human-in-the-Loop verification workflow for unstructured enterprise notes</p>
+        </div>
+      </div>
+
+      <!-- Controls: Scenario Selector, Mode Toggle, UX Rationale -->
+      <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end">
+        
+        <!-- Scenario Selector -->
+        <div class="flex items-center gap-2">
+          <label for="scenarioSelect" class="sr-only">Select B2B Scenario</label>
+          <select id="scenarioSelect" class="text-xs sm:text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition cursor-pointer max-w-[240px] sm:max-w-none">
+            <option value="acme">Customer Discovery Debrief (Acme Cloud)</option>
+            <option value="northstar">Quarterly Vendor SLA Review (Northstar Logistics)</option>
+            <option value="checkout">Usability Test Session #04 (Checkout Flow)</option>
+          </select>
+        </div>
+
+        <!-- Mode Toggle Pill -->
+        <div class="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg" role="group" aria-label="Capture Mode">
+          <button id="btnModeManual" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-md transition text-slate-600 hover:text-slate-900">
+            Manual Mode
+          </button>
+          <button id="btnModeAI" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-md transition bg-white text-indigo-700 shadow-sm border border-slate-200/80 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
+            AI-Assisted Mode
+          </button>
+        </div>
+
+        <!-- UX Rationale Toggle -->
+        <button id="btnToggleRationale" type="button" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
+          </svg>
+          <span>UX Rationale</span>
+          <span id="rationaleStatusPill" class="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 text-slate-500 font-semibold">OFF</span>
+        </button>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- UX RATIONALE BANNER (Visible only when UX Rationale is ON)            -->
+  <!-- ===================================================================== -->
+  <div id="rationaleBanner" class="hidden bg-indigo-950 text-indigo-50 border-b border-indigo-800">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded bg-indigo-500/30 border border-indigo-400/40 font-semibold text-indigo-200">UX Design Annotations Active</span>
+        <span class="text-indigo-200/90">Click any <strong class="text-white">UX Note</strong> badge below to inspect the interaction design rationale behind this HITL pattern.</span>
+      </div>
+      <button id="btnCloseRationaleBanner" type="button" class="text-indigo-300 hover:text-white underline shrink-0">Hide</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN SPLIT-PANE WORKSPACE                                             -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- ================================================================= -->
+      <!-- LEFT PANE: UNSTRUCTURED SOURCE CONTEXT                            -->
+      <!-- ================================================================= -->
+      <section class="lg:col-span-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col lg:sticky lg:top-[76px] lg:max-h-[calc(100vh-100px)] overflow-hidden" aria-label="Unstructured Source Context">
+        
+        <!-- Left Pane Header -->
+        <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold text-slate-900">Unstructured Source Context</h2>
+              <!-- UX Rationale Chip: Source-to-Field Traceability -->
+              <button type="button" data-rationale="traceability" class="rationale-chip items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs cursor-pointer">
+                <span>✦ UX Note: Traceability</span>
+              </button>
+            </div>
+            <p id="sourceMeta" class="text-xs text-slate-500 mt-1">Loading metadata...</p>
+          </div>
+
+          <!-- Dynamic Source Match Indicator -->
+          <div id="sourceMatchBadge" class="opacity-0 transition-opacity duration-200 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse"></span>
+            Source Match
+          </div>
+        </div>
+
+        <!-- Source Transcript Body -->
+        <div id="sourceTranscript" class="p-5 overflow-y-auto pane-scroll space-y-4 text-sm leading-relaxed text-slate-700">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Left Pane Footer Hint -->
+        <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50 text-xs text-slate-500 flex items-center justify-between">
+          <span>Hover or focus any AI field on the right to trace its source quote.</span>
+          <span id="sourceWordCount" class="font-medium text-slate-400"></span>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- RIGHT PANE: STRUCTURED RECORD & HITL REVIEW                       -->
+      <!-- ================================================================= -->
+      <section class="lg:col-span-7 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col overflow-hidden" aria-label="Structured Record and Human-in-the-Loop Review">
+        
+        <!-- Top Verification Progress Bar -->
+        <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm font-semibold text-slate-900">Structured Operational Record</h2>
+                <span id="progressSummaryText" class="text-xs font-medium text-slate-600 bg-white px-2.5 py-0.5 rounded-full border border-slate-200">
+                  0 of 5 AI fields verified
+                </span>
+                <!-- UX Rationale Chip: Batch Verification -->
+                <button type="button" data-rationale="batch" class="rationale-chip items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs cursor-pointer">
+                  <span>✦ UX Note: Batch Verify</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="flex items-center gap-2">
+              <button id="btnVerifyHighConf" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+                Verify High-Confidence (≥90%)
+              </button>
+              <button id="btnReset" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 transition">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Bar Track -->
+          <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="progressBarFill" class="h-full bg-emerald-500 transition-all duration-300 rounded-full" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Fields Container -->
+        <div id="fieldsContainer" class="p-5 space-y-4">
+          <!-- Field cards rendered dynamically by JS -->
+        </div>
+
+        <!-- Footer Action Bar & Guardrail -->
+        <div class="px-5 py-4 border-t border-slate-200 bg-slate-50/80 space-y-3">
+          
+          <!-- Low-Confidence Guardrail Alert -->
+          <div id="guardrailAlert" class="hidden rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-amber-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              <div class="text-xs text-amber-900">
+                <span class="font-semibold">Human review required before publishing:</span>
+                <span id="guardrailText">1 low-confidence field (&lt;70%) still needs verification or editing.</span>
+              </div>
+            </div>
+            <!-- UX Rationale Chip: Friction on Low Confidence -->
+            <button type="button" data-rationale="friction" class="rationale-chip items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-600 text-white hover:bg-amber-700 shrink-0 cursor-pointer">
+              <span>✦ UX Note: Guardrail</span>
+            </button>
+          </div>
+
+          <!-- Footer Buttons -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs text-slate-500 flex items-center gap-2">
+              <span id="footerStatusHint">Review AI suggestions or edit fields directly.</span>
+            </div>
+            <button id="btnPublish" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs transition disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed">
+              <span>Save &amp; Publish Record</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- AUDIT TRAIL & PUBLISH SUMMARY MODAL                                   -->
+  <!-- ===================================================================== -->
+  <div id="auditModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="auditModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+            </svg>
+          </div>
+          <div>
+            <h3 id="auditModalTitle" class="text-base font-semibold text-slate-900">Record Published &amp; Audited</h3>
+            <p id="auditScenarioName" class="text-xs text-slate-500"></p>
+          </div>
+        </div>
+        <button id="btnCloseAuditModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition" aria-label="Close modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Audit Metrics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+            <div id="statAccepted" class="text-xl font-bold text-emerald-700">0</div>
+            <div class="text-[11px] font-medium text-emerald-800 mt-0.5">AI Verified</div>
+          </div>
+          <div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-center">
+            <div id="statEdited" class="text-xl font-bold text-violet-700">0</div>
+            <div class="text-[11px] font-medium text-violet-800 mt-0.5">Human Edited</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+            <div id="statManual" class="text-xl font-bold text-slate-700">0</div>
+            <div class="text-[11px] font-medium text-slate-600 mt-0.5">Manual / Clear</div>
+          </div>
+          <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-center">
+            <div id="statTimeSaved" class="text-xl font-bold text-indigo-700">~2.4m</div>
+            <div class="text-[11px] font-medium text-indigo-800 mt-0.5">Est. Time Saved</div>
+          </div>
+        </div>
+
+        <!-- Final Record Summary -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Published Audit Trail</h4>
+          <div id="auditFieldList" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs max-h-56 overflow-y-auto pane-scroll">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <button id="btnCopyAudit" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+          </svg>
+          <span id="copyAuditLabel">Copy JSON Summary</span>
+        </button>
+        <button id="btnDoneAudit" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">
+          Back to Prototype
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- UX RATIONALE POPOVER MODAL                                            -->
+  <!-- ===================================================================== -->
+  <div id="rationaleModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="rationaleModalTitle">
+    <div class="bg-white rounded-2xl border border-indigo-200 shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 bg-indigo-50 border-b border-indigo-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-indigo-600 text-sm">✦</span>
+          <h3 id="rationaleModalTitle" class="text-sm font-semibold text-indigo-950">UX Pattern Rationale</h3>
+        </div>
+        <button id="btnCloseRationaleModal" type="button" class="text-indigo-400 hover:text-indigo-700 p-1 rounded" aria-label="Close rationale">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-sm text-slate-700 leading-relaxed">
+        <p id="rationaleModalBody"></p>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
+          <strong class="text-slate-800">Design Principle:</strong> <span id="rationaleModalPrinciple"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC (SELF-CONTAINED VANILLA JS)                         -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * Fictitious B2B Product Operations Scenarios (100% NDA-Compliant)
+     * Each scenario includes unstructured transcript segments mapped by `data-source-id`
+     * to structured fields with realistic AI confidence scores.
+     */
+    const SCENARIOS = {
+      acme: {
+        name: "Customer Discovery Debrief (Acme Cloud)",
+        meta: "Recorded Call • 28 min • Participants: Elena R. (Product Ops), Marcus T. (Acme Cloud VP IT)",
+        paragraphs: [
+          {
+            speaker: "Marcus T. (Acme Cloud)",
+            segments: [
+              { id: null, text: "Thanks for jumping on. To be transparent, " },
+              { id: "src-1", text: "our main goal for Q3 is migrating 450 regional seats onto a single self-serve permissions portal before our annual audit." },
+              { id: null, text: " Right now every access change goes through a manual IT ticket." }
+            ]
+          },
+          {
+            speaker: "Elena R. (Product Ops)",
+            segments: [
+              { id: null, text: "Makes total sense. What is the biggest blocker preventing your team from kicking off the pilot next month?" }
+            ]
+          },
+          {
+            speaker: "Marcus T. (Acme Cloud)",
+            segments: [
+              { id: "src-2", text: "Honestly, our legacy SAML identity provider doesn't support SCIM group sync yet, so role mapping will break unless we build a temporary CSV bridge." },
+              { id: null, text: " Also, " },
+              { id: "src-3", text: "we'd ideally want the pilot live by October 15, though legal review might push us a week or two." }
+            ]
+          },
+          {
+            speaker: "Elena R. (Product Ops)",
+            segments: [
+              { id: null, text: "Got it. Who on our side should own the technical scoping?" },
+              { id: "src-4", text: " I'll loop in the Identity Platform Squad to review the CSV bridge workaround." },
+              { id: null, text: " And given the audit deadline, " },
+              { id: "src-5", text: "it sounds like this is pretty urgent—probably a High priority, though let's confirm with account leadership." }
+            ]
+          }
+        ],
+        fields: [
+          {
+            id: "objective",
+            label: "Primary Objective",
+            type: "textarea",
+            sourceId: "src-1",
+            aiValue: "Migrate 450 regional seats to a unified self-serve permissions portal ahead of the annual compliance audit.",
+            confidence: 96
+          },
+          {
+            id: "risk",
+            label: "Key Risk / Blocker",
+            type: "textarea",
+            sourceId: "src-2",
+            aiValue: "Legacy SAML identity provider lacks SCIM group sync; requires a temporary CSV bridge to avoid broken role mapping.",
+            confidence: 92
+          },
+          {
+            id: "timeline",
+            label: "Target Timeline",
+            type: "text",
+            sourceId: "src-3",
+            aiValue: "October 15 (tentative, pending legal review)",
+            confidence: 78
+          },
+          {
+            id: "owner",
+            label: "Owner / Team",
+            type: "text",
+            sourceId: "src-4",
+            aiValue: "Identity Platform Squad",
+            confidence: 94
+          },
+          {
+            id: "priority",
+            label: "Priority Level",
+            type: "select",
+            options: ["Critical (P0)", "High (P1)", "Medium (P2)", "Low (P3)"],
+            sourceId: "src-5",
+            aiValue: "High (P1)",
+            confidence: 58
+          }
+        ]
+      },
+
+      northstar: {
+        name: "Quarterly Vendor SLA Review (Northstar Logistics)",
+        meta: "QBR Notes • 40 min • Participants: Priya K. (Ops Lead), David L. (Northstar Account Dir.)",
+        paragraphs: [
+          {
+            speaker: "Priya K. (Ops Lead)",
+            segments: [
+              { id: null, text: "Let's review Q2 fulfillment metrics. " },
+              { id: "src-1", text: "Our primary objective for next quarter is reducing webhook latency on shipment status updates from 14 minutes down to under 2 minutes." }
+            ]
+          },
+          {
+            speaker: "David L. (Northstar Logistics)",
+            segments: [
+              { id: null, text: "We saw the spike in May. " },
+              { id: "src-2", text: "The main bottleneck is our batch queue running on an older EU-West cluster that throttles during peak Monday morning dispatches." },
+              { id: null, text: " Engineering is already drafting the migration plan." }
+            ]
+          },
+          {
+            speaker: "Priya K. (Ops Lead)",
+            segments: [
+              { id: null, text: "When can we expect the cluster upgrade to be verifiable in staging?" }
+            ]
+          },
+          {
+            speaker: "David L. (Northstar Logistics)",
+            segments: [
+              { id: "src-3", text: "We are targeting November 3 for staging validation, assuming no freeze during the holiday prep." },
+              { id: null, text: " On our end, " },
+              { id: "src-4", text: "the Core Integrations & Reliability team will lead the rollout." },
+              { id: null, text: " Since it hasn't breached the contractual 99.5% uptime clause yet, " },
+              { id: "src-5", text: "maybe we track this as Medium or High depending on how next week's volume looks." }
+            ]
+          }
+        ],
+        fields: [
+          {
+            id: "objective",
+            label: "Primary Objective",
+            type: "textarea",
+            sourceId: "src-1",
+            aiValue: "Reduce shipment status webhook latency from 14 minutes to under 2 minutes in Q3.",
+            confidence: 97
+          },
+          {
+            id: "risk",
+            label: "Key Risk / Blocker",
+            type: "textarea",
+            sourceId: "src-2",
+            aiValue: "Legacy EU-West batch queue cluster throttles during peak Monday morning dispatch volume.",
+            confidence: 91
+          },
+          {
+            id: "timeline",
+            label: "Target Timeline",
+            type: "text",
+            sourceId: "src-3",
+            aiValue: "November 3 (staging validation)",
+            confidence: 82
+          },
+          {
+            id: "owner",
+            label: "Owner / Team",
+            type: "text",
+            sourceId: "src-4",
+            aiValue: "Core Integrations & Reliability Team",
+            confidence: 93
+          },
+          {
+            id: "priority",
+            label: "Priority Level",
+            type: "select",
+            options: ["Critical (P0)", "High (P1)", "Medium (P2)", "Low (P3)"],
+            sourceId: "src-5",
+            aiValue: "Medium (P2)",
+            confidence: 52
+          }
+        ]
+      },
+
+      checkout: {
+        name: "Usability Test Session #04 (Checkout Flow)",
+        meta: "Moderated Research • 35 min • Participant: P04 (B2B Procurement Manager)",
+        paragraphs: [
+          {
+            speaker: "Moderator",
+            segments: [
+              { id: null, text: "Walk me through what you're expecting to happen when you add a PO number on this invoice step." }
+            ]
+          },
+          {
+            speaker: "Participant P04",
+            segments: [
+              { id: "src-1", text: "I'm trying to split a $12,000 software renewal across two cost centers and download a pro-forma PDF for finance approval." },
+              { id: null, text: " Wait—where did the tax exemption toggle go?" }
+            ]
+          },
+          {
+            speaker: "Moderator",
+            segments: [
+              { id: null, text: "What makes you pause right here?" }
+            ]
+          },
+          {
+            speaker: "Participant P04",
+            segments: [
+              { id: "src-2", text: "Clicking 'Continue' looks like it's going to charge our corporate card immediately, so I'm afraid to click it without seeing a draft invoice first." },
+              { id: null, text: " Every time this happens, I abandon checkout and email sales." }
+            ]
+          },
+          {
+            speaker: "Researcher Debrief Note",
+            segments: [
+              { id: "src-3", text: "We should ship a copy & summary-step fix before the Q4 enterprise renewal wave in late September." },
+              { id: "src-4", text: " Handing findings over to the Billing Experience Squad." },
+              { id: "src-5", text: " Four of four participants hesitated here—feels like a P0 or P1 conversion blocker, needs PM triage." }
+            ]
+          }
+        ],
+        fields: [
+          {
+            id: "objective",
+            label: "Primary Objective",
+            type: "textarea",
+            sourceId: "src-1",
+            aiValue: "Enable procurement buyers to split renewals across cost centers and export a pro-forma PDF prior to payment.",
+            confidence: 95
+          },
+          {
+            id: "risk",
+            label: "Key Risk / Blocker",
+            type: "textarea",
+            sourceId: "src-2",
+            aiValue: "Ambiguous 'Continue' CTA creates fear of immediate card charge, causing checkout abandonment.",
+            confidence: 93
+          },
+          {
+            id: "timeline",
+            label: "Target Timeline",
+            type: "text",
+            sourceId: "src-3",
+            aiValue: "Late September (pre-Q4 renewal wave)",
+            confidence: 76
+          },
+          {
+            id: "owner",
+            label: "Owner / Team",
+            type: "text",
+            sourceId: "src-4",
+            aiValue: "Billing Experience Squad",
+            confidence: 96
+          },
+          {
+            id: "priority",
+            label: "Priority Level",
+            type: "select",
+            options: ["Critical (P0)", "High (P1)", "Medium (P2)", "Low (P3)"],
+            sourceId: "src-5",
+            aiValue: "Critical (P0)",
+            confidence: 61
+          }
+        ]
+      }
+    };
+
+    /**
+     * UX Rationale Explanations for Portfolio Reviewers
+     */
+    const RATIONALE_NOTES = {
+      traceability: {
+        title: "Source-to-Field Traceability",
+        body: "Users distrust black-box AI extractions. Highlighting the exact supporting quote in the source transcript on hover/focus lowers verification time from ~15 seconds to ~2 seconds and builds calibrated trust.",
+        principle: "Explainability through direct evidence rather than verbose AI justifications."
+      },
+      confidence: {
+        title: "Confidence Thresholding",
+        body: "Raw probabilities alone can overwhelm users. Grouping scores into three semantic tiers—High (≥90%, emerald), Medium (70–89%, indigo), and Needs Review (<70%, amber)—directs human attention where ambiguity actually lives.",
+        principle: "Progressive disclosure of uncertainty to prevent automation bias."
+      },
+      batch: {
+        title: "Selective Batch Verification",
+        body: "The 'Verify High-Confidence (≥90%)' action accelerates repetitive approval for clear extractions while intentionally skipping medium and low-confidence fields so users cannot rubber-stamp uncertain data.",
+        principle: "Optimize speed for high-certainty tasks; preserve deliberation for edge cases."
+      },
+      friction: {
+        title: "Intentional Friction on Low Confidence",
+        body: "When any field below 70% confidence remains unverified, the publish action is gated with a clear amber guardrail. This prevents silent data corruption in downstream enterprise systems.",
+        principle: "Constructive friction protects data integrity without blocking the entire workflow."
+      }
+    };
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    const state = {
+      scenarioKey: "acme",
+      mode: "ai", // "ai" | "manual"
+      isScanning: false,
+      showRationale: false,
+      fields: [] // runtime copies of scenario fields with status & current value
+    };
+
+    // DOM Elements
+    const el = {
+      scenarioSelect: document.getElementById("scenarioSelect"),
+      btnModeManual: document.getElementById("btnModeManual"),
+      btnModeAI: document.getElementById("btnModeAI"),
+      btnToggleRationale: document.getElementById("btnToggleRationale"),
+      rationaleStatusPill: document.getElementById("rationaleStatusPill"),
+      rationaleBanner: document.getElementById("rationaleBanner"),
+      btnCloseRationaleBanner: document.getElementById("btnCloseRationaleBanner"),
+      sourceMeta: document.getElementById("sourceMeta"),
+      sourceTranscript: document.getElementById("sourceTranscript"),
+      sourceWordCount: document.getElementById("sourceWordCount"),
+      sourceMatchBadge: document.getElementById("sourceMatchBadge"),
+      progressSummaryText: document.getElementById("progressSummaryText"),
+      progressBarFill: document.getElementById("progressBarFill"),
+      btnVerifyHighConf: document.getElementById("btnVerifyHighConf"),
+      btnReset: document.getElementById("btnReset"),
+      fieldsContainer: document.getElementById("fieldsContainer"),
+      guardrailAlert: document.getElementById("guardrailAlert"),
+      guardrailText: document.getElementById("guardrailText"),
+      footerStatusHint: document.getElementById("footerStatusHint"),
+      btnPublish: document.getElementById("btnPublish"),
+      // Audit Modal
+      auditModal: document.getElementById("auditModal"),
+      auditScenarioName: document.getElementById("auditScenarioName"),
+      statAccepted: document.getElementById("statAccepted"),
+      statEdited: document.getElementById("statEdited"),
+      statManual: document.getElementById("statManual"),
+      statTimeSaved: document.getElementById("statTimeSaved"),
+      auditFieldList: document.getElementById("auditFieldList"),
+      btnCloseAuditModal: document.getElementById("btnCloseAuditModal"),
+      btnDoneAudit: document.getElementById("btnDoneAudit"),
+      btnCopyAudit: document.getElementById("btnCopyAudit"),
+      copyAuditLabel: document.getElementById("copyAuditLabel"),
+      // Rationale Modal
+      rationaleModal: document.getElementById("rationaleModal"),
+      rationaleModalTitle: document.getElementById("rationaleModalTitle"),
+      rationaleModalBody: document.getElementById("rationaleModalBody"),
+      rationaleModalPrinciple: document.getElementById("rationaleModalPrinciple"),
+      btnCloseRationaleModal: document.getElementById("btnCloseRationaleModal")
+    };
+
+    // =========================================================================
+    // INITIALIZATION & SCENARIO LOADING
+    // =========================================================================
+    function initScenario(scenarioKey, triggerScan = false) {
+      state.scenarioKey = scenarioKey;
+      const scenario = SCENARIOS[scenarioKey];
+
+      // Build runtime field objects
+      state.fields = scenario.fields.map(f => ({
+        ...f,
+        value: state.mode === "ai" ? f.aiValue : (f.type === "select" ? "" : ""),
+        status: state.mode === "ai" ? "ai_suggested" : "manual" // ai_suggested | verified | human_edited | dismissed | manual
+      }));
+
+      renderSourcePane(scenario);
+
+      if (state.mode === "ai" && triggerScan) {
+        runAIScanAnimation();
+      } else {
+        renderFields();
+        updateProgressAndGuardrails();
+      }
+    }
+
+    function runAIScanAnimation() {
+      state.isScanning = true;
+      el.btnVerifyHighConf.disabled = true;
+      el.btnPublish.disabled = true;
+
+      // Render 5 skeleton shimmer cards for 600ms
+      el.fieldsContainer.innerHTML = Array.from({ length: 5 }).map(() => `
+        <div class="p-4 rounded-xl border border-indigo-100 bg-white space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="h-4 w-32 rounded ai-shimmer"></div>
+            <div class="h-5 w-24 rounded-full ai-shimmer"></div>
+          </div>
+          <div class="h-10 w-full rounded-lg ai-shimmer"></div>
+        </div>
+      `).join("");
+
+      el.progressSummaryText.textContent = "Analyzing source transcript...";
+      el.progressBarFill.style.width = "35%";
+
+      setTimeout(() => {
+        state.isScanning = false;
+        renderFields();
+        updateProgressAndGuardrails();
+      }, 600);
+    }
+
+    // =========================================================================
+    // RENDER: LEFT PANE (UNSTRUCTURED SOURCE)
+    // =========================================================================
+    function renderSourcePane(scenario) {
+      el.sourceMeta.textContent = scenario.meta;
+
+      let totalWords = 0;
+      el.sourceTranscript.innerHTML = scenario.paragraphs.map(p => {
+        const spans = p.segments.map(seg => {
+          totalWords += seg.text.trim().split(/\s+/).length;
+          if (seg.id) {
+            return `<span class="source-segment" data-source-id="${seg.id}">${escapeHtml(seg.text)}</span>`;
+          }
+          return escapeHtml(seg.text);
+        }).join("");
+
+        return `
+          <div class="space-y-1">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${escapeHtml(p.speaker)}</div>
+            <p class="text-slate-700">${spans}</p>
+          </div>
+        `;
+      }).join("");
+
+      el.sourceWordCount.textContent = `${totalWords} words`;
+    }
+
+    function highlightSource(sourceId, field) {
+      clearSourceHighlights();
+      if (!sourceId || state.mode === "manual") return;
+
+      const target = el.sourceTranscript.querySelector(`[data-source-id="${sourceId}"]`);
+      if (!target) return;
+
+      let highlightClass = "highlight-ai";
+      if (field.status === "verified") {
+        highlightClass = "highlight-verified";
+      } else if (field.confidence < 70) {
+        highlightClass = "highlight-warning";
+      }
+
+      target.classList.add(highlightClass);
+      el.sourceMatchBadge.classList.remove("opacity-0");
+
+      // Smoothly scroll into view inside left pane if needed
+      target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function clearSourceHighlights() {
+      el.sourceTranscript.querySelectorAll(".source-segment").forEach(seg => {
+        seg.classList.remove("highlight-ai", "highlight-warning", "highlight-verified");
+      });
+      el.sourceMatchBadge.classList.add("opacity-0");
+    }
+
+    // =========================================================================
+    // RENDER: RIGHT PANE (STRUCTURED FIELDS)
+    // =========================================================================
+    function getConfidenceBadge(confidence) {
+      if (confidence >= 90) {
+        return {
+          label: `${confidence}% High`,
+          classes: "bg-emerald-50 text-emerald-700 border-emerald-200"
+        };
+      }
+      if (confidence >= 70) {
+        return {
+          label: `${confidence}% Medium`,
+          classes: "bg-indigo-50 text-indigo-700 border-indigo-200"
+        };
+      }
+      return {
+        label: `${confidence}% Needs Review`,
+        classes: "bg-amber-50 text-amber-800 border-amber-300"
+      };
+    }
+
+    function getStatusBadge(status) {
+      switch (status) {
+        case "verified":
+          return { label: "Verified", classes: "bg-emerald-100 text-emerald-800" };
+        case "human_edited":
+          return { label: "Human Edited", classes: "bg-violet-100 text-violet-800" };
+        case "dismissed":
+          return { label: "Dismissed", classes: "bg-slate-200 text-slate-600" };
+        case "manual":
+          return { label: "Manual Entry", classes: "bg-slate-100 text-slate-600" };
+        default:
+          return { label: "AI Suggested", classes: "bg-indigo-100 text-indigo-800" };
+      }
+    }
+
+    function renderFields() {
+      el.fieldsContainer.innerHTML = state.fields.map((field, index) => {
+        const conf = getConfidenceBadge(field.confidence);
+        const stat = getStatusBadge(field.status);
+        const isLowConfUnverified = state.mode === "ai" && field.confidence < 70 && field.status === "ai_suggested";
+        const isDismissed = field.status === "dismissed";
+
+        // Card border styling based on HITL state
+        let cardBorder = "border-slate-200 bg-white";
+        if (field.status === "verified") cardBorder = "border-emerald-200 bg-emerald-50/20";
+        else if (field.status === "human_edited") cardBorder = "border-violet-200 bg-violet-50/20";
+        else if (isLowConfUnverified) cardBorder = "border-amber-300 bg-amber-50/30";
+        else if (isDismissed) cardBorder = "border-slate-200 bg-slate-50/70 opacity-75";
+
+        // Build input control
+        let inputHtml = "";
+        if (field.type === "textarea") {
+          inputHtml = `
+            <textarea
+              id="input-${field.id}"
+              data-field-id="${field.id}"
+              rows="2"
+              placeholder="${state.mode === 'manual' ? 'Type value from source notes...' : 'Enter value...'}"
+              class="field-input w-full text-sm text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition resize-none ${isDismissed ? 'line-through text-slate-400 bg-slate-50' : ''}"
+            >${escapeHtml(field.value)}</textarea>
+          `;
+        } else if (field.type === "select") {
+          const opts = [`<option value="">Select priority...</option>`].concat(
+            field.options.map(opt => `<option value="${escapeHtml(opt)}" ${field.value === opt ? "selected" : ""}>${escapeHtml(opt)}</option>`)
+          ).join("");
+          inputHtml = `
+            <select
+              id="input-${field.id}"
+              data-field-id="${field.id}"
+              class="field-input w-full text-sm text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition cursor-pointer"
+            >${opts}</select>
+          `;
+        } else {
+          inputHtml = `
+            <input
+              type="text"
+              id="input-${field.id}"
+              data-field-id="${field.id}"
+              value="${escapeHtml(field.value)}"
+              placeholder="${state.mode === 'manual' ? 'Type value from source notes...' : 'Enter value...'}"
+              class="field-input w-full text-sm text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition ${isDismissed ? 'line-through text-slate-400 bg-slate-50' : ''}"
+            />
+          `;
+        }
+
+        // Optional UX Rationale chip on the first card for Confidence Thresholding
+        const rationaleConfidenceChip = (index === 0 && state.mode === "ai")
+          ? `<button type="button" data-rationale="confidence" class="rationale-chip items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">✦ UX Note: Confidence</button>`
+          : "";
+
+        return `
+          <article
+            class="field-card rounded-xl border p-4 transition-all duration-150 hover:shadow-sm ${cardBorder}"
+            data-field-id="${field.id}"
+            data-source-id="${field.sourceId}"
+          >
+            <!-- Card Header -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <label for="input-${field.id}" class="text-xs font-semibold text-slate-800 tracking-tight">${escapeHtml(field.label)}</label>
+                ${state.mode === "ai" ? `
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${conf.classes}">
+                    ${conf.label}
+                  </span>
+                ` : ""}
+                ${rationaleConfidenceChip}
+              </div>
+
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${stat.classes}">
+                ${stat.label}
+              </span>
+            </div>
+
+            <!-- Input Area -->
+            <div class="mb-3">
+              ${inputHtml}
+            </div>
+
+            <!-- Card Footer Actions -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] text-slate-400 flex items-center gap-1">
+                ${state.mode === "ai" ? `
+                  <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                  </svg>
+                  <span>Linked to source quote</span>
+                ` : `<span>Manual capture mode</span>`}
+              </div>
+
+              ${state.mode === "ai" ? `
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-action="verify"
+                    data-field-id="${field.id}"
+                    class="px-2.5 py-1 text-xs font-medium rounded-md border transition ${
+                      field.status === "verified"
+                        ? "bg-emerald-600 text-white border-emerald-600"
+                        : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                    }"
+                  >
+                    ${field.status === "verified" ? "✓ Verified" : "✓ Verify"}
+                  </button>
+                  <button
+                    type="button"
+                    data-action="edit"
+                    data-field-id="${field.id}"
+                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    data-action="dismiss"
+                    data-field-id="${field.id}"
+                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition"
+                  >
+                    ${isDismissed ? "Restore" : "Dismiss"}
+                  </button>
+                </div>
+              ` : ""}
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      attachFieldListeners();
+    }
+
+    function attachFieldListeners() {
+      // Hover & focus traceability
+      el.fieldsContainer.querySelectorAll(".field-card").forEach(card => {
+        const fieldId = card.dataset.fieldId;
+        const sourceId = card.dataset.sourceId;
+        const field = state.fields.find(f => f.id === fieldId);
+
+        card.addEventListener("mouseenter", () => highlightSource(sourceId, field));
+        card.addEventListener("mouseleave", () => clearSourceHighlights());
+        card.addEventListener("focusin", () => highlightSource(sourceId, field));
+      });
+
+      // Input editing -> automatically marks as Human Edited (in AI mode) or updates manual value
+      el.fieldsContainer.querySelectorAll(".field-input").forEach(input => {
+        const eventType = input.tagName === "SELECT" ? "change" : "input";
+        input.addEventListener(eventType, (e) => {
+          const field = state.fields.find(f => f.id === e.target.dataset.fieldId);
+          if (!field) return;
+          field.value = e.target.value;
+          if (state.mode === "ai") {
+            field.status = "human_edited";
+          } else {
+            field.status = "manual";
+          }
+          updateCardVisualsOnly(field);
+          updateProgressAndGuardrails();
+        });
+      });
+
+      // Card action buttons
+      el.fieldsContainer.querySelectorAll("[data-action]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const action = e.currentTarget.dataset.action;
+          const fieldId = e.currentTarget.dataset.fieldId;
+          const field = state.fields.find(f => f.id === fieldId);
+          if (!field) return;
+
+          if (action === "verify") {
+            if (field.status === "dismissed") {
+              field.value = field.aiValue;
+            }
+            field.status = "verified";
+            renderFields();
+            updateProgressAndGuardrails();
+          } else if (action === "edit") {
+            const input = document.getElementById(`input-${fieldId}`);
+            if (input) {
+              input.focus();
+              if (input.select) input.select();
+            }
+          } else if (action === "dismiss") {
+            if (field.status === "dismissed") {
+              field.value = field.aiValue;
+              field.status = "ai_suggested";
+            } else {
+              field.value = "";
+              field.status = "dismissed";
+            }
+            renderFields();
+            updateProgressAndGuardrails();
+          }
+        });
+      });
+
+      // Bind any UX Rationale chips inside newly rendered cards
+      bindRationaleChips();
+    }
+
+    /**
+     * Lightweight visual update while typing so focus is never lost
+     */
+    function updateCardVisualsOnly(field) {
+      const card = el.fieldsContainer.querySelector(`.field-card[data-field-id="${field.id}"]`);
+      if (!card) return;
+      const badge = card.querySelector("span.rounded-md");
+      if (badge) {
+        const stat = getStatusBadge(field.status);
+        badge.textContent = stat.label;
+        badge.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${stat.classes}`;
+      }
+      if (field.status === "human_edited") {
+        card.classList.remove("border-amber-300", "bg-amber-50/30", "border-slate-200", "bg-white");
+        card.classList.add("border-violet-200", "bg-violet-50/20");
+      }
+    }
+
+    // =========================================================================
+    // PROGRESS BAR & LOW-CONFIDENCE GUARDRAILS
+    // =========================================================================
+    function updateProgressAndGuardrails() {
+      const total = state.fields.length;
+
+      if (state.mode === "manual") {
+        const filled = state.fields.filter(f => f.value.trim().length > 0).length;
+        el.progressSummaryText.textContent = `${filled} of ${total} fields completed (Manual)`;
+        el.progressBarFill.style.width = `${(filled / total) * 100}%`;
+        el.btnVerifyHighConf.disabled = true;
+        el.guardrailAlert.classList.add("hidden");
+        el.btnPublish.disabled = filled === 0;
+        el.footerStatusHint.textContent = filled === 0
+          ? "Enter at least one field to publish."
+          : "Ready to publish manual record.";
+        return;
+      }
+
+      // AI-Assisted Mode calculations
+      const reviewedCount = state.fields.filter(f =>
+        f.status === "verified" || f.status === "human_edited" || f.status === "dismissed"
+      ).length;
+
+      const unverifiedHighConf = state.fields.filter(f =>
+        f.confidence >= 90 && f.status === "ai_suggested"
+      ).length;
+
+      const unverifiedLowConf = state.fields.filter(f =>
+        f.confidence < 70 && f.status === "ai_suggested"
+      );
+
+      el.progressSummaryText.textContent = `${reviewedCount} of ${total} AI fields verified`;
+      el.progressBarFill.style.width = `${(reviewedCount / total) * 100}%`;
+      el.btnVerifyHighConf.disabled = unverifiedHighConf === 0;
+
+      // Guardrail logic: block publishing while any low-confidence (<70%) field is still unverified
+      if (unverifiedLowConf.length > 0) {
+        el.guardrailAlert.classList.remove("hidden");
+        const names = unverifiedLowConf.map(f => `"${f.label}"`).join(", ");
+        el.guardrailText.textContent = `${unverifiedLowConf.length} low-confidence field (${names}) requires human verification or editing.`;
+        el.btnPublish.disabled = true;
+        el.footerStatusHint.textContent = "Resolve low-confidence items to enable publishing.";
+      } else {
+        el.guardrailAlert.classList.add("hidden");
+        el.btnPublish.disabled = false;
+        el.footerStatusHint.textContent = reviewedCount === total
+          ? "All AI fields reviewed. Ready to publish."
+          : "Low-confidence checks passed. You may publish or review remaining fields.";
+      }
+    }
+
+    // =========================================================================
+    // MODE SWITCHING & BATCH ACTIONS
+    // =========================================================================
+    function setMode(newMode) {
+      if (state.mode === newMode) return;
+      state.mode = newMode;
+
+      if (newMode === "ai") {
+        el.btnModeAI.className = "px-2.5 py-1.5 text-xs font-medium rounded-md transition bg-white text-indigo-700 shadow-sm border border-slate-200/80 flex items-center gap-1.5";
+        el.btnModeManual.className = "px-2.5 py-1.5 text-xs font-medium rounded-md transition text-slate-600 hover:text-slate-900";
+        initScenario(state.scenarioKey, true);
+      } else {
+        el.btnModeManual.className = "px-2.5 py-1.5 text-xs font-medium rounded-md transition bg-white text-slate-900 shadow-sm border border-slate-200/80";
+        el.btnModeAI.className = "px-2.5 py-1.5 text-xs font-medium rounded-md transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5";
+        initScenario(state.scenarioKey, false);
+      }
+    }
+
+    el.btnModeAI.addEventListener("click", () => setMode("ai"));
+    el.btnModeManual.addEventListener("click", () => setMode("manual"));
+
+    el.scenarioSelect.addEventListener("change", (e) => {
+      initScenario(e.target.value, state.mode === "ai");
+    });
+
+    el.btnVerifyHighConf.addEventListener("click", () => {
+      state.fields.forEach(f => {
+        if (f.confidence >= 90 && f.status === "ai_suggested") {
+          f.status = "verified";
+        }
+      });
+      renderFields();
+      updateProgressAndGuardrails();
+    });
+
+    el.btnReset.addEventListener("click", () => {
+      initScenario(state.scenarioKey, state.mode === "ai");
+    });
+
+    // =========================================================================
+    // UX RATIONALE TOGGLE & MODAL
+    // =========================================================================
+    function toggleRationale(forceState) {
+      state.showRationale = typeof forceState === "boolean" ? forceState : !state.showRationale;
+      document.body.classList.toggle("show-rationale", state.showRationale);
+      el.btnToggleRationale.setAttribute("aria-pressed", String(state.showRationale));
+      el.rationaleStatusPill.textContent = state.showRationale ? "ON" : "OFF";
+      el.rationaleStatusPill.className = state.showRationale
+        ? "px-1.5 py-0.5 text-[10px] rounded bg-indigo-600 text-white font-semibold"
+        : "px-1.5 py-0.5 text-[10px] rounded bg-slate-100 text-slate-500 font-semibold";
+      el.rationaleBanner.classList.toggle("hidden", !state.showRationale);
+    }
+
+    el.btnToggleRationale.addEventListener("click", () => toggleRationale());
+    el.btnCloseRationaleBanner.addEventListener("click", () => toggleRationale(false));
+
+    function bindRationaleChips() {
+      document.querySelectorAll("[data-rationale]").forEach(chip => {
+        chip.onclick = (e) => {
+          e.stopPropagation();
+          const key = chip.dataset.rationale;
+          const note = RATIONALE_NOTES[key];
+          if (!note) return;
+          el.rationaleModalTitle.textContent = note.title;
+          el.rationaleModalBody.textContent = note.body;
+          el.rationaleModalPrinciple.textContent = note.principle;
+          el.rationaleModal.classList.remove("hidden");
+          el.rationaleModal.classList.add("flex");
+        };
+      });
+    }
+
+    function closeRationaleModal() {
+      el.rationaleModal.classList.add("hidden");
+      el.rationaleModal.classList.remove("flex");
+    }
+
+    el.btnCloseRationaleModal.addEventListener("click", closeRationaleModal);
+    el.rationaleModal.addEventListener("click", (e) => {
+      if (e.target === el.rationaleModal) closeRationaleModal();
+    });
+
+    // =========================================================================
+    // PUBLISH & AUDIT TRAIL MODAL
+    // =========================================================================
+    el.btnPublish.addEventListener("click", () => {
+      const scenario = SCENARIOS[state.scenarioKey];
+      el.auditScenarioName.textContent = `${scenario.name} • Mode: ${state.mode === "ai" ? "AI-Assisted" : "Manual"}`;
+
+      const accepted = state.fields.filter(f => f.status === "verified" || f.status === "ai_suggested").length;
+      const edited = state.fields.filter(f => f.status === "human_edited").length;
+      const manualOrCleared = state.fields.filter(f => f.status === "manual" || f.status === "dismissed").length;
+
+      // Simulated time saved heuristic vs manual entry
+      const savedMinutes = state.mode === "ai"
+        ? ((accepted * 0.55) + (edited * 0.25)).toFixed(1)
+        : "0.0";
+
+      el.statAccepted.textContent = state.mode === "ai" ? accepted : 0;
+      el.statEdited.textContent = edited;
+      el.statManual.textContent = manualOrCleared;
+      el.statTimeSaved.textContent = `~${savedMinutes}m`;
+
+      el.auditFieldList.innerHTML = state.fields.map(f => {
+        const stat = getStatusBadge(f.status);
+        return `
+          <div class="p-3 bg-white flex items-start justify-between gap-3">
+            <div class="space-y-0.5">
+              <div class="font-semibold text-slate-800">${escapeHtml(f.label)}</div>
+              <div class="text-slate-600">${f.value ? escapeHtml(f.value) : '<em class="text-slate-400">No value</em>'}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${stat.classes}">${stat.label}</span>
+          </div>
+        `;
+      }).join("");
+
+      el.copyAuditLabel.textContent = "Copy JSON Summary";
+      el.auditModal.classList.remove("hidden");
+      el.auditModal.classList.add("flex");
+    });
+
+    function closeAuditModal() {
+      el.auditModal.classList.add("hidden");
+      el.auditModal.classList.remove("flex");
+    }
+
+    el.btnCloseAuditModal.addEventListener("click", closeAuditModal);
+    el.btnDoneAudit.addEventListener("click", closeAuditModal);
+    el.auditModal.addEventListener("click", (e) => {
+      if (e.target === el.auditModal) closeAuditModal();
+    });
+
+    // Copy JSON audit trail (iframe-safe fallback using execCommand)
+    el.btnCopyAudit.addEventListener("click", () => {
+      const payload = {
+        scenario: SCENARIOS[state.scenarioKey].name,
+        mode: state.mode,
+        publishedAt: new Date().toISOString(),
+        fields: state.fields.map(f => ({
+          field: f.label,
+          value: f.value,
+          status: f.status,
+          aiConfidence: state.mode === "ai" ? f.confidence : null
+        }))
+      };
+
+      const textArea = document.createElement("textarea");
+      textArea.value = JSON.stringify(payload, null, 2);
+      textArea.style.position = "fixed";
+      textArea.style.opacity = "0";
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand("copy");
+        el.copyAuditLabel.textContent = "Copied!";
+        setTimeout(() => { el.copyAuditLabel.textContent = "Copy JSON Summary"; }, 2000);
+      } catch (err) {
+        el.copyAuditLabel.textContent = "Copy failed";
+      }
+      document.body.removeChild(textArea);
+    });
+
+    // Escape key closes modals
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeAuditModal();
+        closeRationaleModal();
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // Boot prototype
+    bindRationaleChips();
+    initScenario("acme", false);
+  </script>
+</body>
+</html>
